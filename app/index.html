@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070b18">
+<meta name="author" content="Ing. Abner Quisiyupanqui">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Walkie-Talkie</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: radio profesional de campo, claro y seguro
+   IDEA: un equipo de radio digital: interruptor de encendido, display de canal, gran botón PTT
+   COLOUR: fondo azul noche, verde vivo = activado, cian = recibiendo, rojo-coral = transmitiendo, naranja = marca
+   TYPE: Rajdhani para cifras y rótulos, Inter para texto
+   LAYOUT: una columna, todo en una pantalla del celular */
+:root{--bg:#070b18;--card:#101935;--card2:#16224a;--line:#24336a;--ink:#f3f6ff;--mute:#8f9bc4;--on:#16e57a;--rx:#00c2ff;--tx:#ff3b5c;--brand:#ff7a1a;--off:#5b6690}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
+html,body{margin:0;min-height:100%;background:radial-gradient(120% 60% at 50% -10%,#1b2a66 0%,var(--bg) 60%) fixed var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{max-width:460px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;gap:12px;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
+.rd{font-family:Rajdhani,Inter,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ===== Pantalla de bienvenida ===== -->
+<style>
+#login{position:fixed;inset:0;z-index:20;display:flex;align-items:safe center;justify-content:center;padding:24px;overflow-y:auto;background:radial-gradient(100% 70% at 50% 0%,#24358a,var(--bg) 65%)}
+#login form{width:100%;max-width:380px;display:flex;flex-direction:column;gap:10px}
+.logoBig{width:84px;height:84px;margin:0 auto 6px}
+#login h1{margin:0;text-align:center;font:700 40px/1 Rajdhani,sans-serif;letter-spacing:.5px}
+#login .sub{margin:0 0 12px;text-align:center;color:var(--mute)}
+#login label{font-size:14px;color:var(--mute);margin-top:4px}
+#login input{height:52px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:600 20px Rajdhani,sans-serif;padding:0 16px;width:100%}
+#login input:focus{outline:none;border-color:var(--brand)}
+.go{height:56px;border:0;border-radius:16px;margin-top:10px;background:linear-gradient(135deg,#ff9a3c,var(--brand) 55%,#ff4d1a);color:#fff;font:700 22px Rajdhani,sans-serif;letter-spacing:1px;box-shadow:0 10px 30px #ff7a1a55}
+.lerr{color:#ff8a9c;font-size:14px;min-height:1.2em;font-weight:500}
+.credit{text-align:center;color:var(--mute);font-size:13px;margin-top:14px}
+.credit b{color:var(--ink);font-weight:600}
+</style>
+<div id="login">
+  <form id="f">
+    <svg class="logoBig" viewBox="0 0 512 512" aria-hidden="true"><use href="#logo"/></svg>
+    <h1>Walkie-Talkie</h1>
+    <p class="sub">Comunicación directa por internet</p>
+    <label for="name">Tu nombre</label>
+    <input id="name" maxlength="24" autocomplete="off">
+    <label for="code">Código de activación</label>
+    <input id="code" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="characters" style="text-transform:uppercase">
+    <label for="chan">Canal</label>
+    <input id="chan" maxlength="24" value="1" autocomplete="off" required>
+    <div class="lerr" id="lerr"></div>
+    <button class="go" type="submit">GUARDAR Y CONTINUAR</button>
+    <p class="credit">Creado por <b>Ing. Abner Quisiyupanqui</b></p>
+  </form>
+</div>
+
+<div class="app">
+<!-- ===== Encabezado ===== -->
+<style>
+.hd{display:flex;align-items:center;gap:10px}
+.hd svg{width:38px;height:38px;flex:none}
+.hd .t{flex:1;line-height:1.05}
+.hd .t b{display:block;white-space:nowrap;font:700 22px Rajdhani,sans-serif;letter-spacing:.4px}
+.hd .t span{font-size:12px;color:var(--mute)}
+.pill{display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:99px;background:var(--card);border:1px solid var(--line);font:700 13px Rajdhani,sans-serif;letter-spacing:.6px;white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--off)}
+.pill.ok i{background:var(--on);box-shadow:0 0 8px var(--on)}
+.pill.wait i{background:var(--brand);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+</style>
+<header class="hd">
+  <svg viewBox="0 0 512 512" aria-hidden="true"><use href="#logo"/></svg>
+  <div class="t"><b>WALKIE-TALKIE</b><span>Red de comunicación</span></div>
+  <div class="pill" id="net"><i></i><span>DESCONECTADO</span></div>
+</header>
+
+<!-- ===== Interruptor Activado / Desactivado ===== -->
+<style>
+.power{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:20px;background:var(--card);border:1px solid var(--line);transition:background .3s,border-color .3s,box-shadow .3s}
+.power.on{background:linear-gradient(135deg,#0c3b2c,#0f5a3d);border-color:#1fdc7e88;box-shadow:0 8px 28px #16e57a33}
+.power .txt{flex:1}
+.power .st{font:700 26px/1 Rajdhani,sans-serif;letter-spacing:1px;color:var(--off)}
+.power.on .st{color:var(--on)}
+.power .ds{font-size:13px;color:var(--mute);margin-top:4px}
+.power.on .ds{color:#bff5d8}
+.sw{position:relative;width:76px;height:42px;border-radius:99px;border:0;background:#2a3566;flex:none;transition:background .25s}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:34px;height:34px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0006;transition:transform .25s}
+.power.on .sw{background:var(--on)}
+.power.on .sw::after{transform:translateX(34px)}
+.sw:focus-visible{outline:3px solid var(--rx);outline-offset:3px}
+</style>
+<section class="power" id="power">
+  <div class="txt">
+    <div class="st" id="pwSt">DESACTIVADO</div>
+    <div class="ds" id="pwDs">Actívalo para hablar y escuchar</div>
+  </div>
+  <button class="sw" id="sw" role="switch" aria-checked="false" aria-label="Activar walkie-talkie"></button>
+</section>
+
+<!-- ===== Canal ===== -->
+<style>
+.chan{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;padding:12px 16px;border-radius:20px;background:linear-gradient(135deg,var(--card2),var(--card));border:1px solid var(--line)}
+.chan small{color:var(--mute);font-size:12px;letter-spacing:.5px}
+.chan .nm{font:700 40px/1 Rajdhani,sans-serif;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chan button{grid-row:1/3;grid-column:2;height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:#1c2a5c;font-weight:600;font-size:14px}
+.who{grid-column:1/3;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.who span{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:#0b1430;border:1px solid var(--line);font-size:13px}
+.who span::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--on)}
+.who span.talk{border-color:var(--rx);color:var(--rx)}
+.who span.talk::before{background:var(--rx);box-shadow:0 0 8px var(--rx)}
+.who span.me{font-weight:700}
+.who em{color:var(--mute);font-size:13px;font-style:normal}
+</style>
+<section class="chan">
+  <small>CANAL</small>
+  <div class="nm" id="chD">1</div>
+  <button id="chg">Cambiar</button>
+  <div class="who" id="list"><em>Activa para ver quién está conectado</em></div>
+</section>
+
+<!-- ===== Botón para hablar ===== -->
+<style>
+.stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:6px 0;min-height:300px}
+.say{text-align:center;min-height:52px}
+.say .a{font:700 26px/1.1 Rajdhani,sans-serif;letter-spacing:.5px}
+.say .b{font-size:14px;color:var(--mute)}
+.say.rx .a{color:var(--rx)}.say.tx .a{color:var(--tx)}
+.ring{position:relative;width:min(64vw,236px);aspect-ratio:1;display:grid;place-items:center}
+.ring::before,.ring::after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid transparent;opacity:0;pointer-events:none}
+.ring.rx::before,.ring.rx::after{border-color:var(--rx);animation:wave 1.6s infinite}
+.ring.tx::before,.ring.tx::after{border-color:var(--tx);animation:wave 1.2s infinite}
+.ring::after{animation-delay:.6s!important}
+@keyframes wave{0%{transform:scale(.92);opacity:.9}100%{transform:scale(1.28);opacity:0}}
+#ptt{position:relative;width:100%;height:100%;border-radius:50%;border:0;touch-action:none;color:#fff;
+ background:radial-gradient(circle at 34% 28%,#ffb067,var(--brand) 42%,#e2470f 80%);
+ box-shadow:0 0 0 8px #ffffff10,0 0 0 calc(8px + var(--lv,0px)) #ff7a1a40,0 18px 40px #ff6a0055,inset 0 -10px 22px #0003;transition:transform .08s,filter .2s}
+#ptt .m{width:48px;height:48px;display:block;margin:0 auto 4px}
+#ptt b{display:block;font:700 30px/1 Rajdhani,sans-serif;letter-spacing:2px}
+#ptt small{display:block;font-size:13px;opacity:.9;margin-top:4px}
+#ptt.down{transform:scale(.96);background:radial-gradient(circle at 34% 28%,#ff8a9c,var(--tx) 45%,#c0102f 85%);box-shadow:0 0 0 8px #ffffff10,0 0 0 calc(8px + var(--lv,0px)) #ff3b5c55,0 10px 30px #ff3b5c66}
+#ptt.rx{background:radial-gradient(circle at 34% 28%,#7fe2ff,var(--rx) 45%,#0077c2 85%);box-shadow:0 0 0 8px #ffffff10,0 0 0 calc(8px + var(--lv,0px)) #00c2ff44,0 18px 40px #00a0ff55}
+#ptt:disabled{filter:grayscale(1) brightness(.55);cursor:not-allowed}
+.timer{font:700 15px Rajdhani,sans-serif;color:var(--mute);letter-spacing:1px;min-height:20px}
+</style>
+<section class="stage">
+  <div class="say" id="say"><div class="a" id="sayA">Walkie-Talkie apagado</div><div class="b" id="sayB">Toca el interruptor para activarlo</div></div>
+  <div class="ring" id="ring">
+    <button id="ptt" disabled aria-label="Mantén presionado para hablar">
+      <svg class="m" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 1 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.6a6 6 0 0 0 5-5.9Z"/></svg>
+      <b>HABLAR</b><small>mantén presionado</small>
+    </button>
+  </div>
+  <div class="timer" id="timer"></div>
+</section>
+
+<!-- ===== Ajustes y créditos ===== -->
+<style>
+.bar{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:10px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.bar label{font-size:13px;color:var(--mute)}
+.bar input{width:100%;accent-color:var(--brand);height:30px}
+.tg{height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#1c2a5c;font-size:13px;font-weight:600;white-space:nowrap}
+.tg.on{border-color:var(--brand);color:#ffb27a}
+.note{font-size:12.5px;color:var(--mute);text-align:center;margin:0}
+footer{text-align:center;font-size:13px;color:var(--mute);padding-top:4px}
+footer b{color:var(--ink);font-weight:600}
+</style>
+<div class="bar">
+  <label for="vol">Volumen</label>
+  <input type="range" id="vol" min="0" max="2.5" step="0.05" value="1.2">
+  <button class="tg" id="beepB">Pitido</button>
+</div>
+<p class="note" id="note">Con el modo ACTIVADO sigues escuchando aunque salgas a otras apps. En PC: barra espaciadora para hablar.</p>
+<footer>Creado por <b>Ing. Abner Quisiyupanqui</b></footer>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffa24a"/><stop offset="1" stop-color="#ff4d1a"/></linearGradient>
+    <g id="logo"><rect width="512" height="512" rx="120" fill="url(#lg)"/><rect x="292" y="56" width="30" height="110" rx="15" fill="#fff" opacity=".9"/><rect x="156" y="140" width="200" height="320" rx="44" fill="#070b18"/><rect x="186" y="176" width="140" height="70" rx="14" fill="#16e57a"/><circle cx="256" cy="355" r="58" fill="#ff7a1a"/><path d="M120 200a150 150 0 0 0 0 150M392 200a150 150 0 0 1 0 150" stroke="#fff" stroke-width="22" fill="none" stroke-linecap="round" opacity=".85"/></g>
+  </defs>
+</svg>
+
+<script src="config.js"></script>
+<script src="peerjs.min.js"></script>
+<script>
+{
+// ===== Walkie-Talkie directo (WebRTC) — Creado por Ing. Abner Quisiyupanqui =====
+const $ = id => document.getElementById(id);
+const CFG = window.WALKIE_CONFIG || {};
+const MAXP = CFG.maxPersonas || 12, MAX_TALK = 60000;
+const store = { get(k, d) { try { return localStorage.getItem(k) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, v) } catch {} } };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sha = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(x => x.toString(16).padStart(2, '0')).join('');
+
+let busyAct = false, active = false, peer = null, mySlot = -1, roomKey = '', scanT, reconnectT, session = 0;
+const peers = new Map(); // id -> {dc, call, name, talking, last, el, node}
+let ctx, vol, master, outEl, outDest, anRx, anTx, keepOsc;
+let mic, micSrc, wantTalk = false, talking = false, rxName = null;
+let beepOn = store.get('wt_beep', '1') === '1', txStart = 0, tick, maxT, wakeLock;
+
+$('name').value = store.get('wt_name', '');
+$('chan').value = store.get('wt_chan', '1');
+$('code').value = store.get('wt_act', '');
+$('chD').textContent = store.get('wt_chan', '1');
+$('vol').value = store.get('wt_vol', '1.2');
+const paintBeep = () => { $('beepB').textContent = 'Pitido ' + (beepOn ? 'ON' : 'OFF'); $('beepB').classList.toggle('on', beepOn); };
+paintBeep();
+$('login').style.display = store.get('wt_name', '') && store.get('wt_act', '') ? 'none' : 'flex';
+
+// ---------- Activación: códigos escritos en GitHub (app/codigos.txt) ----------
+const B32 = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const rnd = n => [...crypto.getRandomValues(new Uint8Array(n))].map(x => B32[x % B32.length]).join('');
+let TOK = store.get('wt_tok', ''); if (!TOK) { TOK = rnd(20); store.set('wt_tok', TOK); }
+const normCode = v => String(v || '').trim().toUpperCase().replace(/\s+/g, '');
+let CODES = null, lockPeer = null;
+
+function parseCodes(txt) {
+  const m = new Map();
+  for (const line of String(txt).split(/\r?\n/)) {
+    const l = line.trim(); if (!l || l.startsWith('#')) continue;
+    const [c, ...rest] = l.split(/[\s,;]+/);
+    if (c) m.set(c.toUpperCase(), rest.join(' '));
+  }
+  return m;
+}
+async function loadCodes() {
+  const get = async u => {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
+    try { const r = await fetch(u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store', signal: ac.signal }); return r.ok ? await r.text() : null; }
+    catch { return null; } finally { clearTimeout(t); }
+  };
+  let txt = await get(CFG.urlCodigos || 'codigos.txt');       // lista publicada en GitHub (siempre al día)
+  if (txt == null || /<html/i.test(txt)) txt = store.get('wt_codes', null);   // última lista guardada (sin internet)
+  if (txt == null) txt = await get('codigos.txt');             // lista incluida en la app
+  if (txt != null && !/<html/i.test(txt)) { store.set('wt_codes', txt); CODES = parseCodes(txt); }
+  return CODES;
+}
+async function checkAccess(code, fresh) {
+  if (fresh || !CODES) await loadCodes();
+  if (!CODES) return { msg: 'No se pudo leer la lista de códigos. Revisa tu internet.' };
+  if (!code) return { msg: 'Escribe tu código de activación.' };
+  if (!CODES.has(code)) return { msg: 'Código no válido. Pide uno al administrador.' };
+  return { ok: true, hash: await sha('WT-CODE|' + code), name: CODES.get(code) };
+}
+// Un código solo puede estar activo en un celular a la vez
+function takeLock(h) {
+  return new Promise(res => {
+    const p = new Peer('wtl-' + h.slice(0, 28), peerOpts());
+    let done = false;
+    const end = v => { if (!done) { done = true; res(v); } };
+    p.on('open', () => end(p));
+    p.on('error', e => { if (!done) { p.destroy(); end(e.type === 'unavailable-id' ? 'taken' : null); } });
+    p.on('disconnected', () => { if (lockPeer === p && active && !p.destroyed) try { p.reconnect(); } catch {} });
+    setTimeout(() => { if (!done) { p.destroy(); end(null); } }, 12000);
+  });
+}
+
+// ---------- Indicadores ----------
+function net(state) {
+  const p = $('net'); p.className = 'pill ' + ({ ok: 'ok', wait: 'wait' }[state] || '');
+  p.querySelector('span').textContent = { ok: 'EN LÍNEA', wait: 'CONECTANDO' }[state] || 'APAGADO';
+}
+function say(a, b, cls) { $('sayA').textContent = a; $('sayB').textContent = b || ''; $('say').className = 'say ' + (cls || ''); }
+function idle() {
+  if (talking || rxName) return;
+  $('ring').className = 'ring'; $('ptt').classList.remove('rx', 'down');
+  if (!active) say('Walkie-Talkie apagado', 'Toca el interruptor para activarlo');
+  else if (peer?.open) say('Escuchando', 'Canal ' + store.get('wt_chan', '1'));
+  else say('Conectando…', 'Buscando el canal');
+}
+function paintPower() {
+  $('power').classList.toggle('on', active);
+  $('sw').setAttribute('aria-checked', active);
+  $('pwSt').textContent = active ? 'ACTIVADO' : 'DESACTIVADO';
+  $('pwDs').textContent = active ? 'Escuchando también en segundo plano' : 'Actívalo para hablar y escuchar';
+  $('ptt').disabled = !active;
+  if (!active) { $('list').innerHTML = '<em>Activa para ver quién está conectado</em>'; net(''); }
+  media();
+}
+
+// ---------- Audio ----------
+function initAudio() {
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  vol = ctx.createGain(); vol.gain.value = +$('vol').value;
+  master = ctx.createGain();
+  anRx = ctx.createAnalyser(); anRx.fftSize = 256;
+  vol.connect(anRx); vol.connect(master);
+  // Salida por un <audio>: el sistema lo trata como reproducción y no congela la app en segundo plano
+  outDest = ctx.createMediaStreamDestination(); master.connect(outDest);
+  outEl = new Audio(); outEl.srcObject = outDest.stream; outEl.setAttribute('playsinline', '');
+  outEl.play().catch(() => { master.connect(ctx.destination); outEl = null; });
+  keepOsc = ctx.createOscillator(); keepOsc.frequency.value = 30;
+  const kg = ctx.createGain(); kg.gain.value = 0.0015; keepOsc.connect(kg); kg.connect(master); keepOsc.start();
+}
+async function openMic() {
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Este dispositivo no permite usar el micrófono aquí.');
+  mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  mic.getAudioTracks().forEach(t => t.enabled = false); // micrófono cerrado hasta presionar HABLAR
+  micSrc = ctx.createMediaStreamSource(mic);
+  anTx = ctx.createAnalyser(); anTx.fftSize = 256; micSrc.connect(anTx);
+}
+function closeMic() { try { micSrc?.disconnect(); } catch {} mic?.getTracks().forEach(t => t.stop()); mic = micSrc = anTx = null; }
+const micOn = on => mic?.getAudioTracks().forEach(t => t.enabled = on);
+
+function beep(f1, f2) {
+  if (!beepOn || !ctx) return;
+  [f1, f2].forEach((f, k) => {
+    if (!f) return;
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + k * 0.09;
+    o.frequency.value = f; o.type = 'sine';
+    g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.09);
+  });
+}
+const vibe = p => { try { navigator.vibrate?.(p) } catch {} };
+function level() {
+  requestAnimationFrame(level);
+  if (document.hidden) return;
+  const an = talking ? anTx : (rxName ? anRx : null);
+  let lv = 0;
+  if (an) { const a = new Uint8Array(an.fftSize); an.getByteTimeDomainData(a); let m = 0; for (const v of a) m = Math.max(m, Math.abs(v - 128)); lv = Math.min(26, m / 3); }
+  $('ptt').style.setProperty('--lv', lv.toFixed(1) + 'px');
+}
+requestAnimationFrame(level);
+
+// ---------- Conexión directa entre celulares ----------
+// Cada canal+código forma una "sala" secreta. Cada persona ocupa un puesto (0..MAXP-1)
+// y se conecta con los demás puestos. Sin el código correcto no se encuentra la sala.
+const pid = i => 'wtk-' + roomKey + '-' + i;
+const slotOf = id => +String(id).split('-').pop();
+const gp = id => { if (!peers.has(id)) peers.set(id, { last: Date.now() }); return peers.get(id); };
+const peerOpts = () => Object.assign({
+  debug: 0,
+  config: { iceServers: CFG.iceServers || [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }] }
+}, { token: TOK }, CFG.peerServer || {});
+
+async function connect() {
+  clearTimeout(reconnectT);
+  if (!active) return;
+  const my = ++session;
+  roomKey = (await sha('WT-SALA|' + (CFG.sala || 'abnerqm') + '|' + store.get('wt_chan', '1'))).slice(0, 24);
+  if (my !== session) return;
+  net('wait'); idle(); claim(0, my);
+}
+function claim(i, my) {
+  if (!active || my !== session) return;
+  if (i >= MAXP) { say('Canal lleno', 'Máximo ' + MAXP + ' personas', 'tx'); return retry(); }
+  const p = new Peer(pid(i), peerOpts());
+  let opened = false;
+  p.on('open', () => {
+    if (my !== session) return p.destroy();
+    opened = true; peer = p; mySlot = i; net('ok'); idle(); renderUsers(); scan();
+    clearInterval(scanT); scanT = setInterval(scan, 4000);
+  });
+  p.on('error', e => {
+    if (my !== session) return;
+    if (e.type === 'unavailable-id') { p.destroy(); claim(i + 1, my); }
+    else if (e.type === 'peer-unavailable') { /* puesto vacío */ }
+    else if (!opened || ['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) retry();
+  });
+  p.on('disconnected', () => { if (my === session && active && !p.destroyed) { net('wait'); try { p.reconnect(); } catch { retry(); } } });
+  p.on('connection', dc => setupDC(dc, false));
+  p.on('call', call => { if (mic) { call.answer(mic); setupCall(call); } });
+}
+function teardown() {
+  session++; clearInterval(scanT);
+  for (const id of [...peers.keys()]) dropPeer(id, true);
+  try { peer?.destroy(); } catch {}
+  peer = null; mySlot = -1;
+}
+function retry() { if (!active) return; teardown(); net('wait'); idle(); reconnectT = setTimeout(connect, 3000); }
+
+function scan() {
+  if (!peer?.open) return;
+  if (!peer.disconnected) net('ok');
+  // Me conecto con los puestos menores; los mayores se conectan conmigo
+  for (let j = 0; j < mySlot; j++) {
+    const id = pid(j), c = peers.get(id);
+    if (c?.dc?.open || (c?.dc && Date.now() - c.dcAt < 8000)) continue;
+    setupDC(peer.connect(id, { reliable: true }), true);
+  }
+  for (const [id, c] of peers) {
+    if (c.dc?.open) { try { c.dc.send({ t: 'ping' }); } catch {} if (Date.now() - c.last > 16000) dropPeer(id); }
+  }
+}
+function setupDC(dc, mine) {
+  if (!dc) return;
+  const id = dc.peer, c = gp(id);
+  if (c.dc && c.dc !== dc) try { c.dc.close(); } catch {}
+  c.dc = dc; c.dcAt = Date.now();
+  dc.on('open', () => {
+    c.last = Date.now();
+    dc.send({ t: 'hello', name: store.get('wt_name', 'Anónimo'), talking });
+    if (mine && mic) setupCall(peer.call(id, mic));
+  });
+  dc.on('data', m => onMsg(id, m));
+  dc.on('close', () => { if (c.dc === dc) dropPeer(id); });
+  dc.on('error', () => {});
+}
+function setupCall(call) {
+  if (!call) return;
+  const c = gp(call.peer);
+  if (c.call && c.call !== call) try { c.call.close(); } catch {}
+  c.call = call;
+  call.on('stream', s => {
+    try { c.node?.disconnect(); } catch {}
+    c.el = new Audio(); c.el.srcObject = s; c.el.muted = true; c.el.play().catch(() => {}); // necesario en Chrome para que fluya el audio
+    c.node = ctx.createMediaStreamSource(s); c.node.connect(vol);
+  });
+  call.on('close', () => { if (c.call === call) { try { c.node?.disconnect(); } catch {} c.node = c.el = null; } });
+  call.on('error', () => {});
+}
+function dropPeer(id, silent) {
+  const c = peers.get(id); if (!c) return;
+  peers.delete(id);
+  try { c.dc?.close(); } catch {} try { c.call?.close(); } catch {} try { c.node?.disconnect(); } catch {}
+  if (c.talking && !silent) endRx();
+  if (!silent) renderUsers();
+}
+function broadcast(m) { for (const c of peers.values()) if (c.dc?.open) try { c.dc.send(m); } catch {} }
+
+function onMsg(id, m) {
+  const c = gp(id); c.last = Date.now();
+  if (!m || typeof m !== 'object') return;
+  if (m.t === 'hello') { c.name = String(m.name || 'Anónimo').slice(0, 24); renderUsers(); if (m.talking) onMsg(id, { t: 'talk', on: true }); }
+  else if (m.t === 'talk') {
+    if (m.on) {
+      if (talking) {
+        if (slotOf(id) < mySlot) { stopTalk(); say((c.name || 'Otro') + ' habló primero', 'Espera tu turno', 'rx'); }
+        else return; // yo tengo prioridad, el otro se detiene
+      }
+      c.talking = true; rxName = c.name || 'Alguien';
+      $('ring').className = 'ring rx'; $('ptt').classList.add('rx'); say(rxName, 'está hablando', 'rx');
+      media('🔊 ' + rxName + ' hablando'); notify(rxName); renderUsers();
+    } else if (c.talking) { c.talking = false; endRx(); renderUsers(); }
+  }
+}
+function endRx() {
+  if ([...peers.values()].some(c => c.talking)) return;
+  rxName = null; beep(900, 600); idle(); media();
+}
+function renderUsers() {
+  if (!active) return;
+  const me = '<span class="me' + (talking ? ' talk' : '') + '">' + esc(store.get('wt_name', 'Anónimo')) + ' (tú)</span>';
+  const others = [...peers.values()].filter(c => c.dc?.open && c.name)
+    .map(c => '<span class="' + (c.talking ? 'talk' : '') + '">' + esc(c.name) + '</span>').join('');
+  $('list').innerHTML = me + (others || '<em>Nadie más en el canal todavía</em>');
+}
+
+// ---------- Activado / Desactivado ----------
+async function activar() {
+  if (active) return;
+  if (busyAct) return; busyAct = true;
+  // El audio se enciende en el mismo toque (los celulares lo exigen)
+  if (!ctx) initAudio(); else { ctx.resume(); outEl?.play().catch(() => {}); }
+  say('Verificando…', 'Comprobando tu activación');
+  try {
+  const acc = await checkAccess(store.get('wt_act', ''), true);
+  if (!acc.ok) { $('lerr').textContent = acc.msg; $('login').style.display = 'flex'; idle(); return; }
+  const lk = await takeLock(acc.hash);
+  if (lk === 'taken') { say('Código en uso', 'Este código ya está activo en otro celular', 'tx'); return; }
+  lockPeer = lk || null;
+  try {
+    await ctx.resume();
+    await openMic();
+  } catch (err) {
+    try { lockPeer?.destroy(); } catch {} lockPeer = null;
+    say('No se pudo activar', err.name === 'NotAllowedError' ? 'Permite el micrófono' : (err.message || String(err)), 'tx');
+    return;
+  }
+  active = true; paintPower(); connect(); beep(700, 1100); vibe(30);
+  } finally { busyAct = false; }
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+  keepAwake();
+}
+function desactivar() {
+  if (!active) return;
+  stopTalk(); active = false; clearTimeout(reconnectT); teardown();
+  try { lockPeer?.destroy(); } catch {} lockPeer = null;
+  beep(1100, 700);
+  setTimeout(() => { if (!active) { closeMic(); outEl?.pause(); ctx?.suspend(); } }, 250);
+  rxName = null; paintPower(); idle(); vibe(30);
+  try { wakeLock?.release(); } catch {}
+}
+$('sw').onclick = () => active ? desactivar() : activar();
+$('power').addEventListener('click', e => { if (e.target === $('power') || e.target.closest('.txt')) $('sw').click(); });
+async function keepAwake() { if (active && 'wakeLock' in navigator && !document.hidden) try { wakeLock = await navigator.wakeLock.request('screen'); } catch {} }
+
+function media(title) {
+  if (!('mediaSession' in navigator)) return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: title || (active ? 'Canal ' + store.get('wt_chan', '1') + ' · Activado' : 'Walkie-Talkie desactivado'),
+      artist: 'Walkie-Talkie', album: 'Creado por Ing. Abner Quisiyupanqui',
+      artwork: [{ src: 'icon.svg', sizes: '512x512', type: 'image/svg+xml' }]
+    });
+    navigator.mediaSession.playbackState = active ? 'playing' : 'paused';
+    navigator.mediaSession.setActionHandler('play', () => activar());
+    navigator.mediaSession.setActionHandler('pause', () => desactivar());
+    navigator.mediaSession.setActionHandler('stop', () => desactivar());
+  } catch {}
+}
+async function notify(name) {
+  if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    const opt = { body: 'Canal ' + store.get('wt_chan', '1'), tag: 'walkie', renotify: true, silent: true, icon: 'icon.svg' };
+    reg ? reg.showNotification('🔊 ' + name + ' está hablando', opt) : new Notification('🔊 ' + name + ' está hablando', opt);
+  } catch {}
+}
+
+// ---------- Hablar ----------
+function setPTT(on) { $('ptt').classList.toggle('down', on); }
+function startTalk() {
+  if (!active || wantTalk) return;
+  if (!peer?.open) { say('Sin conexión', 'Esperando señal…', 'tx'); return; }
+  const other = [...peers.values()].find(c => c.talking);
+  if (other) { say((other.name || 'Alguien') + ' está hablando', 'Espera tu turno', 'rx'); beep(300, 250); vibe([30, 40, 30]); return; }
+  if (ctx.state !== 'running') ctx.resume();
+  wantTalk = talking = true; setPTT(true); micOn(true); vol.gain.value = 0;
+  broadcast({ t: 'talk', on: true });
+  txStart = Date.now(); $('ring').className = 'ring tx'; say('Transmitiendo', 'Suelta para terminar', 'tx'); beep(1200); vibe(40); renderUsers();
+  tick = setInterval(() => { const s = Math.floor((Date.now() - txStart) / 1000); $('timer').textContent = '00:' + String(s).padStart(2, '0') + ' / 01:00'; }, 250);
+  maxT = setTimeout(() => { stopTalk(); say('Tiempo máximo', 'Máximo 60 segundos por turno', 'tx'); }, MAX_TALK);
+}
+function stopTalk() {
+  wantTalk = false; setPTT(false); clearInterval(tick); clearTimeout(maxT); $('timer').textContent = '';
+  if (!talking) return;
+  talking = false;
+  setTimeout(() => { if (!talking) micOn(false); }, 150);
+  broadcast({ t: 'talk', on: false });
+  vol.gain.value = +$('vol').value; beep(900, 600); idle(); renderUsers();
+}
+const P = $('ptt');
+P.addEventListener('pointerdown', e => { e.preventDefault(); P.setPointerCapture?.(e.pointerId); startTalk(); });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => P.addEventListener(ev, () => stopTalk()));
+P.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); startTalk(); } });
+addEventListener('keyup', e => { if (e.code === 'Space') stopTalk(); });
+
+// ---------- Ajustes ----------
+$('vol').oninput = e => { if (vol && !talking) vol.gain.value = +e.target.value; store.set('wt_vol', e.target.value); };
+$('beepB').onclick = () => { beepOn = !beepOn; store.set('wt_beep', beepOn ? '1' : '0'); paintBeep(); };
+$('chg').onclick = () => { $('lerr').textContent = ''; $('login').style.display = 'flex'; $('chan').focus(); };
+$('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const code = normCode($('code').value);
+  $('lerr').textContent = 'Verificando…';
+  const acc = await checkAccess(code, true);
+  if (!acc.ok) { $('lerr').textContent = acc.msg; $('code').focus(); return; }
+  if (!$('name').value.trim() && acc.name) $('name').value = acc.name;
+  const codeChanged = code !== store.get('wt_act', ''), before = store.get('wt_chan', '1'), oldName = store.get('wt_name', '');
+  store.set('wt_name', $('name').value.trim() || 'Anónimo');
+  store.set('wt_chan', $('chan').value.trim().toUpperCase() || '1');
+  store.set('wt_act', code);
+  $('lerr').textContent = ''; $('chD').textContent = store.get('wt_chan'); $('login').style.display = 'none';
+  if (active && codeChanged) { desactivar(); setTimeout(activar, 400); }
+  else if (active && before !== store.get('wt_chan')) { stopTalk(); teardown(); connect(); }
+  else if (active && oldName !== store.get('wt_name')) { broadcast({ t: 'hello', name: store.get('wt_name'), talking }); renderUsers(); }
+  idle(); media();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && active) { ctx?.resume(); outEl?.play().catch(() => {}); keepAwake(); if (!peer?.open) retry(); }
+});
+addEventListener('online', () => { if (active && !peer?.open) retry(); });
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+paintPower(); idle();
+window.__wt = { peers, get slot() { return mySlot; } }; // para diagnóstico
+}
+</script>
+</body>
+</html>

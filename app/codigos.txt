@@ -1,0 +1,12 @@
+# ===== CÓDIGOS DE ACTIVACIÓN DEL WALKIE-TALKIE =====
+# Creado por Ing. Abner Quisiyupanqui
+#
+# Escribe un código por línea. Puede ser el DNI o lo que tú quieras.
+# Después del código puedes poner el nombre de la persona (opcional).
+# Para quitarle el acceso a alguien, borra su línea.
+# Las líneas que empiezan con # no cuentan.
+#
+# Ejemplos (cámbialos por los tuyos):
+46961932 Abner Quisiyupanqui
+87654321 Carlos
+OBRA2026 Invitado
